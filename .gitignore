@@ -1,0 +1,17 @@
+# Offline Library (M2): only scripts, config, launchd plists, docs, web sources and manifests are versioned.
+bin/
+downloads/
+caddy-home/
+status/
+config/*.bak
+*.log
+*.part
+*.zim
+*.pmtiles
+*.tgz
+*.tar.gz
+*.zip
+.env
+*.env
+secrets*
+.DS_Store

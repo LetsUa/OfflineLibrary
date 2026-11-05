@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Offline Library</title>
+<link rel="stylesheet" href="/portal.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Offline Library</h1>
+    <p class="sub">Reference, documents and maps that work without the internet.</p>
+  </header>
+
+  <nav class="cards" aria-label="Sections">
+    <a class="card" id="kiwix-link" href="http://oleksiis-mac-mini-m2.tail0ea77d.ts.net:8090/">
+      <span class="icon" aria-hidden="true">📚</span>
+      <span class="title">Knowledge library</span>
+      <span class="desc">Wikipedia, WikiMed, iFixit, Ready.gov, CDC travel health, and emergency PDF collections. Full-text search.</span>
+    </a>
+    <a class="card" href="/docs/">
+      <span class="icon" aria-hidden="true">🗂️</span>
+      <span class="title">Documents</span>
+      <span class="desc">Books, PDFs, manuals, research and personal files. PDFs open in the browser; EPUBs download to your Books app.</span>
+    </a>
+    <a class="card" href="/maps/">
+      <span class="icon" aria-hidden="true">🗺️</span>
+      <span class="title">Manitoba map</span>
+      <span class="desc">Offline street map of Manitoba and nearby border areas. Pan and zoom; no address search.</span>
+    </a>
+  </nav>
+
+  <footer>
+    <p>Served from the M2 over Tailscale (tailnet only). Nothing on this site loads from the internet.</p>
+    <p>Map data © <a href="/maps/#attribution">OpenStreetMap contributors</a> (ODbL). Kiwix content © its respective authors.</p>
+  </footer>
+</main>
+<script src="/portal.js"></script>
+</body>
+</html>

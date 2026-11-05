@@ -1,0 +1,2 @@
+file	bytes	sha256	source	source_b3sum	bbox	maxzoom	osm_data_time	tool	created
+manitoba-z15-20261104.pmtiles	978677766	b214d084b5c6d49c0b6e974d72899ad9dc11420d7a720a7e6df96ff4f53759de	https://build.protomaps.com/20261104.pmtiles (basemap v4.15.2)	a7374dfce6b51300b004427833fdbd8d54c6a6a185bc4ebd2d9d29203114207f	-102.05,48.99,-88.90,60.01	15	2026-11-04T04:00:00Z	pmtiles 1.31.2 extract	2026-11-05 16:03:36 EST

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.offlinelibrary.kiwix</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/oleksiimitriaiev/OfflineLibrary/scripts/run_kiwix.sh</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- Restart after crashes, and keep retrying (once a minute) while the SSD guard fails. -->
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <!-- On stop, launchd sends SIGTERM and waits up to 30 s before SIGKILL. -->
+  <key>ExitTimeOut</key>
+  <integer>30</integer>
+  <key>ProcessType</key>
+  <string>Standard</string>
+  <key>Nice</key>
+  <integer>5</integer>
+  <key>StandardOutPath</key>
+  <string>/Users/oleksiimitriaiev/Library/Logs/OfflineLibrary/kiwix.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/oleksiimitriaiev/Library/Logs/OfflineLibrary/kiwix.log</string>
+</dict>
+</plist>

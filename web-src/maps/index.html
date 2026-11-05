@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Manitoba Map</title>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="map.css">
+</head>
+<body>
+<div id="map" role="region" aria-label="Map of Manitoba"></div>
+<div class="bar">
+  <a href="/" class="home">← Library</a>
+  <span class="name">Manitoba (offline)</span>
+  <button id="about-btn" type="button" aria-expanded="false" aria-controls="attribution">About</button>
+</div>
+<section id="attribution" hidden>
+  <h2>About this map</h2>
+  <p><strong>Map data © OpenStreetMap contributors</strong>, available under the
+    <a href="https://opendatacommons.org/licenses/odbl/">Open Database License (ODbL)</a>.
+    See <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a>.
+    This map is a Produced Work from that data. Some low-zoom features are from Natural Earth (public domain).</p>
+  <p>Tiles: Protomaps basemap v4.15.2, daily build 2026-11-04 (OSM data as of 2026-11-04 04:00 UTC),
+    cut to the box −102.05, 48.99 to −88.90, 60.01 at zoom 0–15. The box also covers border strips of
+    Saskatchewan, Ontario, Nunavut, North Dakota and Minnesota.</p>
+  <p>Software: <a href="vendor/LICENSE-maplibre.txt">MapLibre GL JS 6.15.0</a> (BSD-3-Clause),
+    <a href="vendor/LICENSE-pmtiles.txt">PMTiles 4.5.0</a> (BSD-3-Clause),
+    <a href="vendor/LICENSE-basemaps.md">Protomaps basemaps 5.7.2</a> (code BSD-3-Clause, style CC0, icons MIT).
+    Fonts: Noto Sans (<a href="assets/fonts/OFL.txt">SIL Open Font License</a>).</p>
+  <p>No address search, routing or location. Links on this panel go to the internet and won't open offline.</p>
+  <button id="about-close" type="button">Close</button>
+</section>
+<script src="vendor/pmtiles.js"></script>
+<script src="vendor/basemaps.js"></script>
+<script type="module" src="map.js"></script>
+</body>
+</html>

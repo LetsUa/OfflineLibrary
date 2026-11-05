@@ -1,0 +1,66 @@
+# Offline Library: Caddy configuration (M2). Phase 2.
+# Listens on 127.0.0.1:8095 only; shared to the tailnet by `tailscale serve --http=8095`.
+# Read-only: no uploads, no admin API, no automatic HTTPS, no access logs.
+{
+	admin off
+	persist_config off
+	auto_https off
+	log {
+		output stderr
+		level WARN
+	}
+}
+
+:8095 {
+	bind 127.0.0.1
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+
+	# Read-only site: anything other than GET/HEAD is refused (inside each handle block,
+	# because handle blocks run before a site-level respond).
+	@write not method GET HEAD
+
+	# Personal documents: folder listing, read-only. EPUBs download; PDFs open in the browser.
+	redir /docs /docs/
+	handle_path /docs/* {
+		root * /Volumes/WorkSpace1T/Library/docs
+		respond @write "Read-only" 405
+		@epub path *.epub
+		header @epub Content-Disposition attachment
+		file_server browse {
+			hide .*
+		}
+	}
+
+	# Health status (Phase 3): written every 5 min by health.sh on the M2's internal disk.
+	handle /health.json {
+		respond @write "Read-only" 405
+		header Cache-Control "no-store"
+		root * /Users/oleksiimitriaiev/OfflineLibrary/status
+		file_server
+	}
+
+	# Map tile archives (PMTiles), served with HTTP range requests. No listing.
+	handle_path /tiles/* {
+		respond @write "Read-only" 405
+		root * /Volumes/WorkSpace1T/Library/maps
+		file_server {
+			hide .*
+		}
+	}
+
+	# Home portal and the map viewer (static files, no external resources).
+	handle {
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; child-src blob:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+		respond @write "Read-only" 405
+		root * /Volumes/WorkSpace1T/Library/web
+		file_server {
+			hide .*
+		}
+	}
+}

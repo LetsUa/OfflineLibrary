@@ -1,0 +1,164 @@
+# Offline Library: Phase 3 Report (Health, Monitoring, Integrity, Version Control)
+
+Date: 2026-11-05 · Hosts: M2 (server), M4 Pro (monitor, backups) · Status: **implemented and tested, awaiting the user's approval. Phase 4 not started.**
+
+## 1. Result
+
+**On the M2:**
+
+- A read-only health check runs every 5 minutes and writes `health.json`.
+- `health.json` is served at `http://oleksiis-mac-mini-m2.tail0ea77d.ts.net:8095/health.json`, along with daily metrics.
+
+**On the M4 Pro:**
+
+- **Monitor:** polls the M2's `health.json` and the local backup status every 5 minutes. It notifies only when the state **changes** (including recovery).
+- **Integrity check:** a weekly job (Sunday 04:30) verifies every ZIM and the map against their recorded SHA-256 values over SSH. It never overlaps the nightly backup.
+
+**Version control:** both Macs have a local git repository for scripts, config and docs, with no remote.
+
+**Unchanged:** AntColony, LKB, net-failover, Ollama, SSH, the firewall, Tailscale and the 48 h monitor were **not modified**. Nothing was rebooted.
+
+## 2. Decisions applied (user, 2026-11-05)
+
+| # | Decision |
+| --- | --- |
+| P3-1 | `health.json` and daily metrics on the **M2's internal disk** (no new SSD permission for bash; SSD guard kept) |
+| P3-2 (O-6) | **Separate** Offline Library monitor on the M4 (`com.offlinelibrary.monitor`); the AntColony monitor unchanged |
+| P3-3 | Alerts: log + macOS notification on the M4, **on state changes only**; no Telegram |
+| P3-4 | Thresholds as approved (§4) |
+| P3-5 | M2 check every 5 min; M4 poll every 5 min; stale after 15 min |
+| P3-6 | Weekly integrity check, Sunday 04:30, SHA-256 over SSH, no overlap with the backup, no automatic re-download |
+| P3-7 | Local git repositories on both Macs, initial commits, no remotes |
+
+## 3. Components
+
+### M2 (`~/OfflineLibrary`)
+
+| File | Purpose |
+| --- | --- |
+| `scripts/health.sh` | Health check (read-only). Writes `status/health.json` (atomic), `~/Library/Logs/OfflineLibrary/metrics/YYYY-MM-DD.csv` (kept 90 days) and `health.log` (transitions only). Exit 0/1/2 |
+| `scripts/verify_integrity.sh` | SHA-256 check of every file in `manifests/zim-manifest.tsv` and `maps-manifest.tsv`. Runs **on the M2 in an SSH session** (launchd's bash can't read the SSD). Writes `status/integrity.json` and `integrity-<ts>.log`. Own lock. Never changes files |
+| `launchd/com.offlinelibrary.health.plist` | `StartInterval 300`, `RunAtLoad`, `Background`, `Nice 10` |
+| `config/Caddyfile` | New `handle /health.json` (root `~/OfflineLibrary/status`, `Cache-Control: no-store`, GET/HEAD only). Previous version kept as `config/Caddyfile.phase2.bak` |
+
+### M4 (`~/OfflineLibrary`)
+
+| File | Purpose |
+| --- | --- |
+| `scripts/monitor.py` | Monitor (Python 3.9 standard library only). State in `status/monitor-state.json`; log `~/Library/Logs/OfflineLibrary/monitor.log` (self-rotating at 5 MB) |
+| `scripts/run_integrity.sh` | Weekly job: takes the job lock, runs `verify_integrity.sh` on the M2 over SSH, logs `integrity-run-<ts>.log`. Notifies only if the check **could not run** (a found problem reaches you through the monitor) |
+| `scripts/joblock.sh` | Shared lock `status/jobs.lock` (with the owner PID). Waits up to 60 min; a lock whose process is gone is taken over and logged |
+| `scripts/backup_docs.sh` | Phase 2 backup, now also takes the job lock first |
+| `tests/test_monitor.py` | 7 unit tests with a fixture HTTP server |
+| `launchd/com.offlinelibrary.monitor.plist` | `StartInterval 300`, `RunAtLoad` |
+| `launchd/com.offlinelibrary.integrity.plist` | `StartCalendarInterval` Weekday 0, 04:30 |
+
+## 4. Health checks and thresholds (M2)
+
+| Check | Degraded | Unhealthy |
+| --- | --- | --- |
+| SSD guard (mount, UUID, marker; stat only) | — | fails |
+| Kiwix `127.0.0.1:8090` | > 2 s | no HTTP 200 |
+| Caddy `127.0.0.1:8095` | > 2 s | no HTTP 200 |
+| Swap used | > 1 GB | > 2 GB |
+| Memory free | < 25% | < 15% |
+| SSD free | < 50 GB | < 20 GB |
+| Internal disk free | < 20 GB | < 10 GB |
+| Any log over 50 MB | yes | — |
+| Integrity | last OK run over 8 days ago | last run failed or was refused |
+
+**Notes:**
+
+- **Transient spikes:** swap and memory only count when **two consecutive samples** (10 minutes) exceed a threshold. A single spike is shown as "first sample …, not counted yet".
+- **Observed only:** AntColony health exit, LKB bot PID, LKB monitor loaded and net-failover state appear under `"observed"` in `health.json`. They never change the overall level and are never acted on.
+
+**M4 monitor components** (overall = worst):
+
+| Component | Rule |
+| --- | --- |
+| `m2_reachable` | Unhealthy only after **2 failed polls in a row** |
+| `m2_health` | The M2's overall level, listing the failing checks |
+| `m2_status_fresh` | Unhealthy if `health.json` is **older than 15 min**, measured against the **M2's own HTTP `Date` header**, so the M4's clock error (§9) doesn't matter |
+| `docs_backup` | Degraded if the last OK backup is over 26 h old; unhealthy if over 50 h or the last result wasn't OK |
+
+**Notifications:**
+
+- The monitor builds a state "signature": overall level + failing components + the M2's failing checks.
+- It notifies **only when the signature changes**: a new problem, a different problem, or recovery ("Offline Library recovered").
+- An unchanged failure is logged on each poll but never notified again.
+- Every transition is logged as `TRANSITION old -> new`.
+
+## 5. Tests (no production service was stopped or changed)
+
+| # | Test | Method | Result |
+| --- | --- | --- | --- |
+| 1 | Normal healthy state | Live M2 + live monitor | ✅ M2 `overall ok` (all 9 checks). Monitor `poll ok`; status 118–244 s old; **no notification** on first run |
+| 2 | Stale M2 status | Fixture server: status 20 min older than its `Date` header | ✅ Unhealthy, one "stale" notification; 10 min old → ok |
+| 3 | Failed HTTP check | (a) M2 health.sh with `OL_KIWIX_URL=127.0.0.1:9` in an isolated status folder; (b) fixture with `kiwix=unhealthy` | ✅ (a) `kiwix unhealthy: no valid answer (HTTP 000)`, exit 2; (b) one "UNHEALTHY" notification naming `kiwix` |
+| 4 | Alert deduplication | Fixture: the same failure on 4 polls; then a different failure | ✅ 1 notification for 4 polls; a different failure → 1 new notification |
+| 5 | Recovery notification | Fixture: degraded → ok → ok | ✅ One "Offline Library recovered"; no repeat |
+| — | Transient spike | M2 isolated runs with simulated 10% free memory | ✅ A single sample is not counted; two in a row → unhealthy; back to normal → ok; transitions logged |
+| — | Unreachable M2 | Fixture: closed port | ✅ First failed poll not counted; second → unhealthy (1 notification); further polls deduplicated; recovery notified |
+| — | Backup status | Fixture: 30 h old → degraded; failed → unhealthy | ✅ |
+| 6 | Git cleanliness | `git status --porcelain` after the initial commit | ✅ empty on both Macs (§7) |
+| 7 | Integrity reporting | (a) M2 fixture with one good file, one **mismatch**, one **missing**, one **unlisted**; (b) a **real** run; (c) the M2's health check reading a failed fixture result | ✅ (a) exit 1; the log names `MISMATCH b.zim expected 0000… got f2c82dec…`, `MISSING c.zim`, `UNLISTED d.zim`; the mismatched file left **untouched**; "Nothing was changed or re-downloaded". (b) **11 files verified, all SHA-256 match** (10 ZIMs + map, 22.4 GB in 67 s; Kiwix and Caddy answered in ≤ 10 ms throughout). The next health run showed `integrity ok: 11 files verified`, also over the tailnet. (c) `integrity unhealthy: last run failed: …mismatch:b.zim` |
+| 8 | Backup and integrity scheduling conflicts | (a) Integrity while a fixture "backup" holds a temp lock, 10 s wait; (b) stale lock (holder process gone); (c) the **real** backup while a test holder kept the real lock for 12 s; (d) the M2-side integrity lock held | ✅ (a) Waited, gave up, "did not run" notice (to file), exit 3. (b) "stale lock … taking it over", ran. (c) The backup waited 16 s, then completed: snapshot `20261105T224740Z`, verified. (d) Second run refused, exit 3. **Schedules:** backup daily 03:30 (takes 1–2 s); integrity Sunday 04:30 (about 70 s); 60 min apart, plus the lock |
+| — | LaunchAgents | `launchctl print` after install | ✅ M2 `health`: run interval 300, runs 3, last exit 0. M4 `monitor`: runs ≥ 1, exit 0. M4 `integrity`: calendar Weekday 0 Hour 4 Minute 30, loaded. M4 `backup-docs`: unchanged |
+
+**Monitor unit tests:**
+
+- Command: `/usr/bin/python3 -m unittest discover -s ~/OfflineLibrary/tests -v` on the M4.
+- Result: **7 tests, all OK**.
+
+**Not verified visually:** a macOS notification shown *from the launchd agent* on the M4. All alert logic was tested with notifications written to a file. The first real state change will show whether the banner appears. If macOS blocks it, the transition is still in `monitor.log`.
+
+## 6. Live status at the end of Phase 3
+
+| Item | Value |
+| --- | --- |
+| M2 `health.json` | `overall ok`; SSD guard ok, Kiwix 1 ms, Caddy 1 ms, swap 0 MB, memory 60–61% free, SSD 884 GB, internal 95 GB, logs ok, integrity ok (11 files) |
+| Observed | AntColony health 0, LKB bot PID 516, LKB monitor loaded, net-failover normal |
+| M4 monitor | `ok`; docs backup ok (`20261105T224740Z`) |
+| 48 h monitor | **untouched**: 23+ runs, all exit 0, every sample healthy |
+| M2 swap / memory | 0 MB / 60% free |
+
+## 7. Version control
+
+| | M2 | M4 |
+| --- | --- | --- |
+| Repository | `~/OfflineLibrary/.git` | `~/OfflineLibrary/.git` |
+| Remote | none | none |
+| Identity | repo-local, user's name and e-mail | repo-local, user's name and e-mail |
+| Tracked | `scripts/`, `config/Caddyfile`, `launchd/`, `docs/`, `web-src/` (copies of the authored portal and map viewer files deployed to the SSD), `manifests/` (copies of the URL and checksum lists), `README.md`, `.gitignore` | `scripts/`, `launchd/`, `tests/`, `docs/`, `README.md`, `.gitignore` |
+| Ignored | `bin/`, `downloads/`, `caddy-home/`, `status/`, `config/*.bak`, logs, `.DS_Store` | `status/`, `__pycache__/`, `.DS_Store` |
+| Never tracked | binaries, ZIMs, PMTiles, downloaded packages, Ollama models, personal documents, backups, secrets, SSH keys | same |
+
+Before each commit, every staged file was listed and checked for size and for secret patterns (tokens, passwords, private keys, API keys). Both repositories are clean after the commit.
+
+**Note:** `web-src/` and `manifests/` on the M2 are copies. The live files are on the SSD (`Library/web`, `Library/manifests`). After changing a live file, copy it back and commit.
+
+## 8. Operations
+
+| Task | Command |
+| --- | --- |
+| M2 health now | `cat ~/OfflineLibrary/status/health.json` on the M2, or open `…:8095/health.json` |
+| M2 transitions | `cat ~/Library/Logs/OfflineLibrary/health.log` (M2) |
+| Monitor state | `cat ~/OfflineLibrary/status/monitor-state.json`; `tail ~/Library/Logs/OfflineLibrary/monitor.log` (M4) |
+| Run the integrity check now | M4: `~/OfflineLibrary/scripts/run_integrity.sh` (about 70 s of SSD reading on the M2) |
+| Monitor tests | M4: `/usr/bin/python3 -m unittest discover -s ~/OfflineLibrary/tests -v` |
+| Repository status | `git -C ~/OfflineLibrary status` (each Mac) |
+
+**Rollback of Phase 3** (Phases 1–2 unaffected):
+
+1. M4: `launchctl bootout gui/$(id -u)/com.offlinelibrary.monitor` and `…integrity`, then remove their plists.
+2. M2: `launchctl bootout gui/$(id -u)/com.offlinelibrary.health`, then remove its plist.
+3. Optional: restore `config/Caddyfile.phase2.bak` and restart Caddy, to stop serving `/health.json`.
+4. The job lock in `backup_docs.sh` is harmless on its own; reverting it is a one-line change, tracked in git.
+
+## 9. Findings and limits
+
+- **The M4's clock is still about 1 h ahead of real UTC** (reported in Phase 2; not changed). The monitor's staleness check uses the M2's clock to avoid false alarms. The M4's log timestamps are local and look right; its UTC-named files read 1 h ahead.
+- **Notifications** depend on macOS allowing banners from `osascript` in the agent context. Not confirmed visually (§5).
+- **No alert leaves the M4** (no Telegram, by decision P3-3). If the M4 is off, nobody is notified, but the M2 keeps writing `health.json` and its metrics.
+- **The integrity check reads the whole library weekly** (22.4 GB, about 70 s). Load rises briefly; services stayed fast in the test.
+- **The 48 h monitor** runs until 2026-11-07 12:00 CST; its review and removal still need the user.
