@@ -1,6 +1,6 @@
 # Offline Library: Phase 3 Report (Health, Monitoring, Integrity, Version Control)
 
-Date: 2026-11-05 · Hosts: M2 (server), M4 Pro (monitor, backups) · Status: **implemented and tested, awaiting the user's approval. Phase 4 not started.**
+Date: 2026-11-05 · Hosts: M2 (server), M4 Pro (monitor, backups) · Status: **complete; approved by the user on 2026-11-05** with open acceptance items (§10). Phase 4 not started.
 
 ## 1. Result
 
@@ -162,3 +162,74 @@ Before each commit, every staged file was listed and checked for size and for se
 - **No alert leaves the M4** (no Telegram, by decision P3-3). If the M4 is off, nobody is notified, but the M2 keeps writing `health.json` and its metrics.
 - **The integrity check reads the whole library weekly** (22.4 GB, about 70 s). Load rises briefly; services stayed fast in the test.
 - **The 48 h monitor** runs until 2026-11-07 12:00 CST; its review and removal still need the user.
+
+## 10. Open acceptance items (set by the user at approval, 2026-11-05)
+
+| # | Item | Status |
+| --- | --- | --- |
+| 1 | M4 clock about 1 h fast: diagnose; propose any system time change before making it | **Diagnosed** (§11); correction **proposed, not applied**, awaiting the user |
+| 2 | After a clock fix: confirm backup (03:30) and integrity (Sunday 04:30) run at the intended real local times, and that backup-age calculations stay correct | Checked before the fix (§11.3); **re-check after the fix** |
+| 3 | Confirm that macOS shows the monitor's notification banner on the next **natural** state change (no failures created to test it) | **Pending**: 0 transitions so far; no `osascript` entry in Notification settings yet |
+| 4 | `com.offlinelibrary.watch48h` runs until 2026-11-07 12:00 CST; removal only with the user's separate approval | running |
+
+## 11. M4 clock diagnosis (2026-11-05, read-only)
+
+### 11.1 Facts
+
+| | M2 | M4 Pro |
+| --- | --- | --- |
+| macOS | 26.6.2 | 27.0.1 |
+| Time zone | `America/Winnipeg` | `America/Winnipeg` |
+| **Active tz database** | **2026f** (switched at the M2's reboot, 2026-11-05 12:54) | **2026c** (2026f downloaded Oct 31 as `tz_latest`, **not active**) |
+| Winnipeg offset used | UTC−5 ("EST") | UTC−6 ("CST") |
+| System UTC clock vs time.apple.com | correct (+0.02 s) | **+3,595 s (about 1 h ahead)** |
+| Local time shown | correct | correct, only because the UTC error cancels the old rule |
+
+**Legal background (IANA tz release notes):**
+
+- 2026e, 2026-09-29: "Manitoba moves to permanent −05 on 2026-10-31".
+- 2026f, 2026-10-27, adds the related areas.
+
+So since 2026-10-31, Winnipeg's legal time is UTC−5 all year. The M2 is fully correct. The M4 still applies the old rule (fall back to UTC−6 on 2026-11-01).
+
+### 11.2 When and how the M4's clock moved
+
+- At the reboot test (about 11:54 M4 time) the M4's UTC clock was still correct, and its local display was 1 h behind legal time.
+- The M4's AntColony monitor log (one line every 2 min) has exactly one gap today: **13:30:46 → 14:32:41 (61.9 min)**. That is a one-hour forward step.
+- The unified log shows `SignificantTimeChangeNotification` at **14:32:39** (new time), with screen capture (`replayd`) active.
+- No `sudo`, `systemsetup` or `date` command was logged.
+- The offset has stayed for more than 3 hours. With automatic time on, macOS would have corrected it.
+
+**Most likely cause:** the clock was set by hand, about 1 h forward, in Date & Time settings during a Screen Sharing session. That made the M4's display match the new legal Manitoba time; it implies automatic network time is off. The automatic-time setting itself can't be read without admin rights.
+
+Earlier claims checked: the M2 is not "set to Eastern" (corrected in `PHASE1_REPORT.md`), and its UTC clock was never wrong.
+
+### 11.3 Effect on the Offline Library (before any fix)
+
+| Item | Now | After the fix |
+| --- | --- | --- |
+| Backup schedule (03:30 M4 local) | M4 local = legal local, so it runs at **real 03:30** | M4 local = legal local (UTC−5) → real 03:30 ✅ |
+| Integrity schedule (Sunday 04:30) | real 04:30 | real 04:30 ✅ |
+| M2-status staleness check | uses the M2's HTTP `Date` header; unaffected | unaffected ✅ |
+| Backup age | status written and read with the same (wrong) M4 clock, so the age is correct | statuses written **before** the fix read about 1 h too young; still "ok" (no negative-age alarm: below all thresholds). Correct from the next backup on |
+| Snapshot names (UTC) | 1 h ahead | correct; a manual backup on the day of the fix could get an earlier name than the last pre-fix one. Cosmetic only (`LATEST` tracks the real latest) |
+
+### 11.4 Proposed correction (needs admin rights; **not applied**)
+
+1. **Activate tz database 2026f on the M4** (already downloaded). On the M2 this happened at a reboot. A **reboot of the M4** is the expected way; it needs the user's approval.
+2. **Turn "Set time and date automatically" back on** (System Settings → General → Date & Time; admin password). macOS then sets the UTC clock back by about 1 h.
+3. Keep the time zone `America/Winnipeg` (no manual offset zone).
+
+Do steps 1 and 2 together. Doing only one leaves the local display 1 h wrong:
+- step 2 alone → shows UTC−6 time;
+- step 1 alone → 1 h ahead.
+
+**Checks afterwards** (by Claude, read-only):
+
+- `sntp` offset ≈ 0;
+- `zdump America/Winnipeg` shows −05;
+- `/var/db/timezone/zoneinfo` → 2026f;
+- the next backup and integrity runs start at real 03:30 / Sunday 04:30;
+- the monitor's backup age is correct after the next backup.
+
+**Side effects:** the UTC clock steps back about 1 h once. M4 log lines may repeat an hour of timestamps; nothing is deleted or restarted. The LKB worker, Ollama and the AntColony monitor keep running.
