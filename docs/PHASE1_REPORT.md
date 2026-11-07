@@ -255,4 +255,21 @@ The library data on the SSD and `~/OfflineLibrary` stay. Delete them only on req
 - any change of LKB bot PID (a restart);
 - any net-failover state other than `normal`.
 
+**Results (2026-11-07):** monitoring passed.
+
+- **Window:** 286 samples, 2026-11-05 13:11 → 2026-11-07 12:50 local (18:11Z → 17:50Z), no gap longer than 15 min. The script stopped at `END_EPOCH` (18:00Z, 13:00 local under the UTC−5 rule).
+- **Swap:** 0 MB in every sample (maximum and median 0). Baseline after O-1 was 0.57 GB, so the "baseline +0.3 GB" criterion is met.
+- **Free memory:** minimum 52 % (2026-11-05 16:03 local, during the map extraction in Phase 2), median 66 %, maximum 76 %.
+- **Load (1 min):** maximum 6.56 (2026-11-05 14:12 local), usually about 2.
+- **Kiwix:** HTTP 200 in all 286 samples, median 2 ms, maximum 15 ms; the same PID 945 throughout; resident memory 4–314 MB (it shrinks while idle).
+- **AntColony:** health exit 0 in every sample.
+- **LKB:** bot PID 516 throughout (no restart); monitor loaded in every sample. Only process presence was checked.
+- **net-failover:** `normal` in every sample.
+- **Disks:** SSD free 885 → 884 GB; internal free at least 86 GB (95 GB at the end).
+- **SSD guard:** passed in every sample.
+- **Caddy** (Phase 3 metrics, 538 samples every 5 min from 2026-11-05 16:38): HTTP 200 in all, maximum 49 ms, `overall ok` in all.
+- **Kiwix's `last exit code = 3`** in `launchctl list` is from the 2026-11-05 12:54 boot: the SSD mounted after the agent started, the guard refused (`run_kiwix.sh` exits 3 by design), and launchd started it again 60 s later (12:55:25). Not a fault.
+
+**Removal:** at the user's request on 2026-11-07, `com.offlinelibrary.watch48h` was booted out and its plist deleted from `~/Library/LaunchAgents`. The CSV, `watch48h.log`, `scripts/watch48h.sh` and `launchd/com.offlinelibrary.watch48h.plist` (git) are kept.
+
 **Access control:** the O-4 proposal is in `ACCESS_POLICY_PROPOSAL.md`. Nothing has been changed in Tailscale.

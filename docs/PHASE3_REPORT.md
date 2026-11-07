@@ -161,16 +161,16 @@ Before each commit, every staged file was listed and checked for size and for se
 - **Notifications** depend on macOS allowing banners from `osascript` in the agent context. Not confirmed visually (§5).
 - **No alert leaves the M4** (no Telegram, by decision P3-3). If the M4 is off, nobody is notified, but the M2 keeps writing `health.json` and its metrics.
 - **The integrity check reads the whole library weekly** (22.4 GB, about 70 s). Load rises briefly; services stayed fast in the test.
-- **The 48 h monitor** runs until 2026-11-07 12:00 CST; its review and removal still need the user.
+- **The 48 h monitor** finished on 2026-11-07 and was removed with the user's approval (see §10, item 4).
 
 ## 10. Open acceptance items (set by the user at approval, 2026-11-05)
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | M4 clock about 1 h fast: diagnose; propose any system time change before making it | **Diagnosed** (§11); correction **proposed, not applied**, awaiting the user |
-| 2 | After a clock fix: confirm backup (03:30) and integrity (Sunday 04:30) run at the intended real local times, and that backup-age calculations stay correct | Checked before the fix (§11.3); **re-check after the fix** |
-| 3 | Confirm that macOS shows the monitor's notification banner on the next **natural** state change (no failures created to test it) | **Pending**: 0 transitions so far; no `osascript` entry in Notification settings yet |
-| 4 | `com.offlinelibrary.watch48h` runs until 2026-11-07 12:00 CST; removal only with the user's separate approval | running |
+| 1 | M4 clock about 1 h fast: diagnose; propose any system time change before making it | ✅ **Fixed 2026-11-05** (§11.5): M4 rebooted (tz 2026f active) + automatic time turned on by the user; offset vs time.apple.com −0.0002 s |
+| 2 | After a clock fix: confirm backup (03:30) and integrity (Sunday 04:30) run at the intended real local times, and that backup-age calculations stay correct | Partly ✅: **backup confirmed** — scheduled runs started at real 03:30:05 on 2026-11-06 and 03:30:04 on 2026-11-07 (`20261106T083005Z`, `20261107T083004Z`, both verified); the monitor's backup age is correct (10.5 h at 14:01 on 2026-11-07). **Integrity** first scheduled run 2026-11-08 04:30 still to be confirmed |
+| 3 | Confirm that macOS shows the monitor's notification banner on the next **natural** state change (no failures created to test it) | **Pending**: 0 transitions in 542 polls up to 2026-11-07 14:01 |
+| 4 | `com.offlinelibrary.watch48h` runs until 2026-11-07 12:00 CST; removal only with the user's separate approval | ✅ **Finished and removed 2026-11-07** with the user's approval. Last sample 17:50Z; the script stopped at `END_EPOCH` 18:00Z (13:00 local under the new UTC−5 rule). Results in `PHASE1_REPORT.md` §13. Agent booted out, plist deleted from `~/Library/LaunchAgents`; CSV, log, script and the repo plist kept |
 
 ## 11. M4 clock diagnosis (2026-11-05, read-only)
 
@@ -233,3 +233,26 @@ Do steps 1 and 2 together. Doing only one leaves the local display 1 h wrong:
 - the monitor's backup age is correct after the next backup.
 
 **Side effects:** the UTC clock steps back about 1 h once. M4 log lines may repeat an hour of timestamps; nothing is deleted or restarted. The LKB worker, Ollama and the AntColony monitor keep running.
+
+### 11.5 Result after the fix (2026-11-05, 20:44 local)
+
+**What was done:**
+
+- The user rebooted the M4 at about 18:26. tz 2026f became active; `zdump America/Winnipeg` shows EST (−05).
+- The UTC clock was still +3,595 s. The user then turned on "Set time and date automatically".
+
+| Check | Result |
+| --- | --- |
+| M4 vs time.apple.com | **−0.0002 s** |
+| M2 vs time.apple.com | +0.07 s |
+| Local time M4 / M2 / apple.com Date | 20:44 EST on both = 01:44 UTC (apple.com 01:44:16 GMT) ✅ |
+| M4 LaunchAgents after the reboot | monitor running (40 runs, all exit 0); backup-docs and integrity loaded, waiting for their times |
+| Monitor during the reboot | one failed poll (M2 name not resolvable while the network came up). The 2-poll rule kept it from alerting; **0 transitions**, no false alarm |
+| Schedules | M4 local time is now legal Manitoba time, so backup 03:30 and integrity Sunday 04:30 fire at the right real times |
+| Backup age | As predicted in §11.3: the last status (written before the fix with the +1 h clock) reads **about 1 h younger** (2.9 h shown, 3.9 h real). Still "ok"; exact again after tonight's backup |
+
+**Still to confirm:**
+
+- the first nightly backup at real 03:30 on 2026-11-06, and its age afterwards;
+- the first scheduled integrity run on Sunday 2026-11-08 at 04:30;
+- the notification banner (needs a natural transition).

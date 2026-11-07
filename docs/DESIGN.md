@@ -1,6 +1,6 @@
 # Offline Library: Design
 
-Version 1.4 · 2026-11-05 · Status: **Phases 1, 2 and 3 complete and approved** (`PHASE1_REPORT.md`, `PHASE2_REPORT.md`, `PHASE3_REPORT.md`). Open Phase 3 acceptance items: M4 clock correction, banner-notification check. 48 h monitoring runs until 2026-11-07 12:00 CST. Phases 4–5 not started.
+Version 1.5 · 2026-11-07 · Status: **Phases 1, 2 and 3 complete and approved** (`PHASE1_REPORT.md`, `PHASE2_REPORT.md`, `PHASE3_REPORT.md`). Open Phase 3 acceptance items: first scheduled integrity run (2026-11-08 04:30), banner-notification check. 48 h monitoring finished 2026-11-07 with every sample healthy (`PHASE1_REPORT.md` §13); its agent was removed with the user's approval. Phases 4–5 not started.
 
 A lightweight, offline-first personal knowledge server built from native Apple Silicon software on the existing M2 and M4 Pro. It replaces the plan to install Project NOMAD.
 
@@ -28,6 +28,7 @@ A lightweight, offline-first personal knowledge server built from native Apple S
 | 16 | **Phase 2 approved as complete by the user** | 2026-11-05 |
 | 17 | **Phase 3 approved to start**; decisions P3-1…P3-7 approved (health status and metrics on the M2's internal disk; separate M4 monitor (O-6); notifications on state changes only; thresholds; 5-min polling, 15-min staleness; weekly integrity check Sunday 04:30 over SSH; local git repositories with initial commits on both Macs) (`PHASE3_REPORT.md` §2) | 2026-11-05 |
 | 18 | **Phase 3 approved as complete by the user**, with open acceptance items: fix the M4 clock (report any change first), recheck schedules and backup age afterwards, confirm the notification banner on the next natural state change; `com.offlinelibrary.watch48h` stays until 2026-11-07 12:00 CST and its removal needs separate approval | 2026-11-05 |
+| 19 | **48 h monitoring reviewed; `com.offlinelibrary.watch48h` removed** at the user's request (bootout, plist deleted from `~/Library/LaunchAgents`). Kept: its CSV and log, `scripts/watch48h.sh` and `launchd/com.offlinelibrary.watch48h.plist` in git | 2026-11-07 |
 
 **Why NOMAD was rejected** (Phase 1 audit, 2026-11-05):
 
@@ -292,7 +293,7 @@ All agents use `KeepAlive` and `ThrottleInterval 60`. **Check the exact CLI flag
 - memory-pressure free %;
 - overall level, SSD guard, Kiwix and Caddy HTTP code and response ms;
 - SSD and internal free GB; AntColony exit, LKB bot PID, net-failover state (observed).
-- (Phase 1's 48 h monitor writes its own separate CSV until 2026-11-07.)
+- (Phase 1's 48 h monitor wrote its own separate CSV, 2026-11-05 to 2026-11-07; finished and its agent removed.)
 
 **Phase 1 acceptance** compares 48 hours of this data with the baseline in §7.3.
 
@@ -358,7 +359,7 @@ Each phase needs separate approval and has a rollback.
 | Phase | Work | Acceptance | Rollback |
 | --- | --- | --- | --- |
 | **0. Prepare** (decisions) | O-1 ✅, O-2 ✅, O-3 ✅, O-4 ✅, O-6 ✅, O-7 ✅ (2026-11-05); O-5 open | Decisions recorded here | — |
-| **1. Library core** ✅ complete and accepted 2026-11-05; reboot test passed; 48 h monitoring until 2026-11-07 12:00 CST | Install kiwix-tools 3.8.2 (arm64) on the M2; create `Library/` + marker; download **Tier 1** (~21 GB) with checksums; LaunchAgent + SSD guard; `tailscale serve` for 8090 | Opens on your phone over Tailscale; full-text search works; nothing listens on the LAN; survives a reboot; after 48 h swap is no worse than baseline +0.3 GB and AntColony/LKB stay healthy | Bootout and remove the agent; `tailscale serve` off; data stays on the SSD |
+| **1. Library core** ✅ complete and accepted 2026-11-05; reboot test passed; 48 h monitoring passed 2026-11-07 (swap 0 MB vs baseline 0.57 GB) | Install kiwix-tools 3.8.2 (arm64) on the M2; create `Library/` + marker; download **Tier 1** (~21 GB) with checksums; LaunchAgent + SSD guard; `tailscale serve` for 8090 | Opens on your phone over Tailscale; full-text search works; nothing listens on the LAN; survives a reboot; after 48 h swap is no worse than baseline +0.3 GB and AntColony/LKB stay healthy | Bootout and remove the agent; `tailscale serve` off; data stays on the SSD |
 | **2. Docs and maps** ✅ complete and approved 2026-11-05 (`PHASE2_REPORT.md`) | Caddy LaunchAgent; home portal; `docs/` folders; Manitoba PMTiles z15 + vendored MapLibre viewer; Tailscale Serve :8095; nightly docs backup to the M4 | Portal, docs and map work over the tailnet with all internet requests blocked; LAN refused; backup + restore verified | Bootout Caddy and backup agents; `serve --http=8095 off`; data stays |
 | **3. Reliability** ✅ complete and approved 2026-11-05 (`PHASE3_REPORT.md`; open items: M4 clock, banner check) | M2 `health.sh` + `/health.json` + daily metrics; M4 monitor (state-change notifications); weekly SHA-256 integrity check over SSH; job lock with the backup; local git on both Macs | Healthy, stale, failed-check, deduplication, recovery, integrity and lock-conflict tests passed with fixtures; real integrity run: 11 files OK | Bootout the health, monitor and integrity agents; data and git history stay |
 | **4. AI** | Pinned Open WebUI on the M4 (data on AI-Work, login, sign-up off); "Library" knowledge base from the docs mirror; nightly sync and backups; restore drill | An answer cites the right document; the restore drill succeeds; LKB jobs unaffected | Bootout the agent; data stays on AI-Work |
@@ -390,7 +391,7 @@ Each phase needs separate approval and has a rollback.
 - **Unverified sizes.** ZIM sizes come from a third-party catalog, and the map size is an estimate. Confirm before downloading.
 - **Open WebUI upgrades** sometimes change settings or APIs. It is pinned, and upgrades get a backup first.
 - **The Kiwix binary is ad-hoc signed.** Its "Removable Volumes" permission (granted at the M2 on 2026-11-05) is tied to this build, so every Kiwix update needs it granted again at the M2's screen.
-- **The M4 Pro's clock is about 1 hour ahead of real UTC.** Root cause (`PHASE3_REPORT.md` §11): Manitoba moved to permanent UTC−5 on 2026-10-31 (IANA tz 2026e). The M2 uses tz 2026f and is correct. The M4 still uses tz 2026c (2026f downloaded, not active), and its clock was set about 1 h forward by hand at about 13:31 (M4 time) on 2026-11-05, with automatic time apparently off. Proposed fix (not applied): activate 2026f (M4 reboot, needs approval) + turn automatic time back on. Schedules already run at real local time; backup age is unaffected except for statuses written before the fix.
+- **M4 clock (fixed 2026-11-05).** Manitoba moved to permanent UTC−5 on 2026-10-31 (IANA tz 2026e). The M4 was on tz 2026c with its clock set about 1 h forward by hand. The user rebooted the M4 (tz 2026f now active) and turned automatic time back on; offset now −0.0002 s. First scheduled runs after the fix still to be confirmed (`PHASE3_REPORT.md` §11.5). Note: the M4 has FileVault on and no auto-login, so every reboot needs an unlock at the machine.
 - **Caddy is ad-hoc signed** like Kiwix: its Removable Volumes permission must be granted again after an update.
 - **The PDF collections (zimgit ZIMs) are not full-text searchable in Kiwix.** Documents are found by title in each collection's page.
 - **Kiwix's default download server was very slow** (about 35 KB/s on 2026-11-05). Use a listed mirror and verify against download.kiwix.org's `.sha256`.
