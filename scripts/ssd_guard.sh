@@ -2,8 +2,8 @@
 # Offline Library: SSD guard. Source this file, then call `ssd_guard || exit 3`.
 # Succeeds only if the expected external volume is mounted (by UUID) and the
 # library marker file exists. Never creates anything.
-OL_VOLUME="/Volumes/WorkSpace1T"
-OL_VOLUME_UUID="976D912F-85D8-4D2A-B8DC-B936DB912954"
+OL_VOLUME="/Volumes/work"
+OL_VOLUME_UUID="ACD058FE-097A-4D0E-AF39-2A8B524DF3B1"
 OL_ROOT="$OL_VOLUME/Library"
 OL_MARKER="$OL_ROOT/.library-data-root"
 

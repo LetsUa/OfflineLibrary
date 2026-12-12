@@ -28,7 +28,7 @@
 	# Personal documents: folder listing, read-only. EPUBs download; PDFs open in the browser.
 	redir /docs /docs/
 	handle_path /docs/* {
-		root * /Volumes/WorkSpace1T/Library/docs
+		root * /Volumes/work/Library/docs
 		respond @write "Read-only" 405
 		@epub path *.epub
 		header @epub Content-Disposition attachment
@@ -48,7 +48,7 @@
 	# Map tile archives (PMTiles), served with HTTP range requests. No listing.
 	handle_path /tiles/* {
 		respond @write "Read-only" 405
-		root * /Volumes/WorkSpace1T/Library/maps
+		root * /Volumes/work/Library/maps
 		file_server {
 			hide .*
 		}
@@ -58,7 +58,7 @@
 	handle {
 		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; child-src blob:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 		respond @write "Read-only" 405
-		root * /Volumes/WorkSpace1T/Library/web
+		root * /Volumes/work/Library/web
 		file_server {
 			hide .*
 		}
